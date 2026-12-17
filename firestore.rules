@@ -1,0 +1,249 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Pillar 0: Global Default-Deny Safety Net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Hardened Global Primitives ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isOwner(uid) {
+      return isVerifiedUser() && request.auth.uid == uid;
+    }
+
+    function isDeckOwner(deckId) {
+      return exists(/databases/$(database)/documents/decks/$(deckId)) &&
+        get(/databases/$(database)/documents/decks/$(deckId)).data.ownerId == request.auth.uid;
+    }
+
+    // --- Validation Blueprints (synchronized with firebase-blueprint.json) ---
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll(['userId', 'displayName', 'totalQuizzesCompleted', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['userId', 'displayName', 'totalQuizzesCompleted', 'customTopics', 'createdAt', 'updatedAt']) &&
+        data.userId is string && data.userId == userId && data.userId == request.auth.uid && isValidId(data.userId) &&
+        data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80 &&
+        data.totalQuizzesCompleted is int && data.totalQuizzesCompleted >= 0 && data.totalQuizzesCompleted <= 100000 &&
+        (!('customTopics' in data) || (
+          data.customTopics is list &&
+          data.customTopics.size() <= 30 &&
+          (data.customTopics.size() == 0 || (
+            data.customTopics[0] is string &&
+            data.customTopics[0].size() >= 1 &&
+            data.customTopics[0].size() <= 60
+          ))
+        )) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidDeck(data) {
+      return data.keys().hasAll([
+          'ownerId', 'title', 'description', 'language', 'colorTheme',
+          'cardCount', 'masteredCount', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'ownerId', 'title', 'description', 'language', 'topic', 'colorTheme',
+          'cardCount', 'masteredCount', 'createdAt', 'updatedAt'
+        ]) &&
+        data.ownerId is string && data.ownerId == request.auth.uid && isValidId(data.ownerId) &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 100 &&
+        data.description is string && data.description.size() <= 240 &&
+        data.language is string && data.language.size() >= 1 && data.language.size() <= 40 &&
+        (!('topic' in data) || (data.topic is string && data.topic.size() <= 60)) &&
+        data.colorTheme is string && data.colorTheme in ['rose', 'sage', 'butter', 'lavender', 'sky'] &&
+        data.cardCount is int && data.cardCount >= 0 && data.cardCount <= 200 &&
+        data.masteredCount is int && data.masteredCount >= 0 && data.masteredCount <= 200 &&
+        data.masteredCount <= data.cardCount &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidCard(data, deckId) {
+      return data.keys().hasAll([
+          'ownerId', 'deckId', 'word', 'phonetic', 'partOfSpeech',
+          'definition', 'exampleSentence', 'mnemonic', 'synonyms',
+          'quizQuestion', 'distractors', 'mastery', 'reviewCount',
+          'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'ownerId', 'deckId', 'word', 'phonetic', 'partOfSpeech',
+          'vietnameseMeaning', 'topic',
+          'definition', 'exampleSentence', 'mnemonic', 'synonyms',
+          'quizQuestion', 'distractors', 'mastery', 'reviewCount',
+          'createdAt', 'updatedAt'
+        ]) &&
+        data.ownerId is string && data.ownerId == request.auth.uid && isValidId(data.ownerId) &&
+        data.deckId is string && data.deckId == deckId && isValidId(data.deckId) &&
+        data.word is string && data.word.size() >= 1 && data.word.size() <= 200 &&
+        data.phonetic is string && data.phonetic.size() <= 160 &&
+        data.partOfSpeech is string && data.partOfSpeech.size() <= 40 &&
+        (!('vietnameseMeaning' in data) || (data.vietnameseMeaning is string && data.vietnameseMeaning.size() <= 200)) &&
+        (!('topic' in data) || (data.topic is string && data.topic.size() <= 60)) &&
+        data.definition is string && data.definition.size() >= 1 && data.definition.size() <= 400 &&
+        data.exampleSentence is string && data.exampleSentence.size() <= 400 &&
+        data.mnemonic is string && data.mnemonic.size() <= 300 &&
+        data.synonyms is list && data.synonyms.size() <= 5 &&
+        (data.synonyms.size() == 0 || (data.synonyms[0] is string && data.synonyms[0].size() <= 50)) &&
+        data.quizQuestion is string && data.quizQuestion.size() <= 400 &&
+        data.distractors is list && data.distractors.size() <= 4 &&
+        (data.distractors.size() == 0 || (data.distractors[0] is string && data.distractors[0].size() <= 240)) &&
+        data.mastery is string && data.mastery in ['new', 'learning', 'mastered'] &&
+        data.reviewCount is int && data.reviewCount >= 0 && data.reviewCount <= 10000 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidQuizAttempt(data) {
+      return data.keys().hasAll([
+          'ownerId', 'deckId', 'deckTitle', 'mode', 'score', 'totalQuestions', 'createdAt'
+        ]) &&
+        data.keys().hasOnly([
+          'ownerId', 'deckId', 'deckTitle', 'mode', 'score', 'totalQuestions', 'createdAt'
+        ]) &&
+        data.ownerId is string && data.ownerId == request.auth.uid && isValidId(data.ownerId) &&
+        data.deckId is string && isValidId(data.deckId) &&
+        data.deckTitle is string && data.deckTitle.size() >= 1 && data.deckTitle.size() <= 100 &&
+        data.mode is string && data.mode in ['multiple-choice', 'fill-blank', 'spelling', 'ai-custom'] &&
+        data.totalQuestions is int && data.totalQuestions >= 1 && data.totalQuestions <= 200 &&
+        data.score is int && data.score >= 0 && data.score <= data.totalQuestions &&
+        data.createdAt is timestamp;
+    }
+
+    // --- Collection: /users/{userId} (Strictly private, zero PII stored) ---
+    match /users/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow list: if false;
+
+      allow create: if isOwner(userId) &&
+        isValidId(userId) &&
+        isValidUserProfile(incoming(), userId) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+
+      allow update: if isOwner(userId) &&
+        isValidId(userId) &&
+        isValidUserProfile(incoming(), userId) &&
+        incoming().userId == existing().userId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          // Action: Update display name, quiz tally, or saved custom topics
+          incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'updatedAt']) ||
+          incoming().diff(existing()).affectedKeys().hasOnly(['totalQuizzesCompleted', 'updatedAt']) ||
+          incoming().diff(existing()).affectedKeys().hasOnly(['customTopics', 'updatedAt'])
+        );
+
+      allow delete: if isOwner(userId) && isValidId(userId);
+    }
+
+    // --- Collection: /decks/{deckId} ---
+    match /decks/{deckId} {
+      allow get: if isVerifiedUser() && isValidId(deckId) && existing().ownerId == request.auth.uid;
+      allow list: if isVerifiedUser() && existing().ownerId == request.auth.uid;
+
+      allow create: if isVerifiedUser() &&
+        isValidId(deckId) &&
+        isValidDeck(incoming()) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+
+      allow update: if isVerifiedUser() &&
+        isValidId(deckId) &&
+        isValidDeck(incoming()) &&
+        existing().ownerId == request.auth.uid &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          // Action: Update deck metadata
+          incoming().diff(existing()).affectedKeys().hasOnly(['title', 'description', 'topic', 'colorTheme', 'updatedAt']) ||
+          // Action: Sync deck counters after card mutation
+          incoming().diff(existing()).affectedKeys().hasOnly(['cardCount', 'masteredCount', 'updatedAt'])
+        );
+
+      allow delete: if isVerifiedUser() && isValidId(deckId) && existing().ownerId == request.auth.uid;
+
+      // --- Subcollection: /decks/{deckId}/cards/{cardId} (Master Gate enforced) ---
+      match /cards/{cardId} {
+        allow get: if isVerifiedUser() &&
+          isValidId(deckId) &&
+          isValidId(cardId) &&
+          existing().ownerId == request.auth.uid &&
+          isDeckOwner(deckId);
+
+        allow list: if isVerifiedUser() &&
+          isValidId(deckId) &&
+          existing().ownerId == request.auth.uid &&
+          isDeckOwner(deckId);
+
+        allow create: if isVerifiedUser() &&
+          isValidId(deckId) &&
+          isValidId(cardId) &&
+          isValidCard(incoming(), deckId) &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time &&
+          isDeckOwner(deckId);
+
+        allow update: if isVerifiedUser() &&
+          isValidId(deckId) &&
+          isValidId(cardId) &&
+          isValidCard(incoming(), deckId) &&
+          existing().ownerId == request.auth.uid &&
+          incoming().ownerId == existing().ownerId &&
+          incoming().deckId == existing().deckId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          isDeckOwner(deckId) && (
+            // Action: Rate mastery during flashcard study
+            incoming().diff(existing()).affectedKeys().hasOnly(['mastery', 'reviewCount', 'updatedAt']) ||
+            // Action: Edit vocabulary card content
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'word', 'phonetic', 'partOfSpeech', 'vietnameseMeaning', 'topic',
+              'definition', 'exampleSentence', 'mnemonic', 'updatedAt'
+            ])
+          );
+
+        allow delete: if isVerifiedUser() &&
+          isValidId(deckId) &&
+          isValidId(cardId) &&
+          existing().ownerId == request.auth.uid &&
+          isDeckOwner(deckId);
+      }
+    }
+
+    // --- Collection: /quizAttempts/{attemptId} (Immutable once recorded) ---
+    match /quizAttempts/{attemptId} {
+      allow get: if isVerifiedUser() && isValidId(attemptId) && existing().ownerId == request.auth.uid;
+      allow list: if isVerifiedUser() && existing().ownerId == request.auth.uid;
+
+      allow create: if isVerifiedUser() &&
+        isValidId(attemptId) &&
+        isValidQuizAttempt(incoming()) &&
+        incoming().createdAt == request.time &&
+        isDeckOwner(incoming().deckId);
+
+      // Terminal state lock: quiz history cannot be edited once recorded
+      allow update: if false;
+
+      allow delete: if isVerifiedUser() && isValidId(attemptId) && existing().ownerId == request.auth.uid;
+    }
+  }
+}

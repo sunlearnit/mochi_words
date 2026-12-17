@@ -1,0 +1,6 @@
+{
+  "name": "MochiWords",
+  "description": "A charming vocabulary learning studio that turns your word lists into interactive flashcards, audio practice, and AI-generated quizzes.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

@@ -1,0 +1,261 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private study progress profile for an authenticated learner without PII.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "totalQuizzesCompleted": {
+          "type": "integer"
+        },
+        "customTopics": {
+          "type": "array",
+          "description": "Up to 30 user-created IELTS study topics (each <= 60 chars)."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["userId", "displayName", "totalQuizzesCompleted", "createdAt", "updatedAt"]
+    },
+    "VocabDeck": {
+      "title": "VocabDeck",
+      "description": "A user-owned vocabulary study deck.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "description": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 240
+        },
+        "language": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "topic": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 60
+        },
+        "colorTheme": {
+          "type": "string",
+          "enum": ["rose", "sage", "butter", "lavender", "sky"]
+        },
+        "cardCount": {
+          "type": "integer"
+        },
+        "masteredCount": {
+          "type": "integer"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "title",
+        "description",
+        "language",
+        "colorTheme",
+        "cardCount",
+        "masteredCount",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "VocabCard": {
+      "title": "VocabCard",
+      "description": "A single vocabulary flashcard stored under a deck subcollection.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "deckId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "word": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "phonetic": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 160
+        },
+        "partOfSpeech": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 40
+        },
+        "vietnameseMeaning": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 200
+        },
+        "topic": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 60
+        },
+        "definition": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 400
+        },
+        "exampleSentence": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 400
+        },
+        "mnemonic": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 300
+        },
+        "synonyms": {
+          "type": "array",
+          "description": "Up to 5 related words."
+        },
+        "quizQuestion": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 400
+        },
+        "distractors": {
+          "type": "array",
+          "description": "Up to 4 distractor definitions for quizzes."
+        },
+        "mastery": {
+          "type": "string",
+          "enum": ["new", "learning", "mastered"]
+        },
+        "reviewCount": {
+          "type": "integer"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "deckId",
+        "word",
+        "phonetic",
+        "partOfSpeech",
+        "definition",
+        "exampleSentence",
+        "mnemonic",
+        "synonyms",
+        "quizQuestion",
+        "distractors",
+        "mastery",
+        "reviewCount",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "QuizAttempt": {
+      "title": "QuizAttempt",
+      "description": "An immutable completed quiz result for a vocabulary deck.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "deckId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "deckTitle": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "mode": {
+          "type": "string",
+          "enum": ["multiple-choice", "fill-blank", "spelling", "ai-custom"]
+        },
+        "score": {
+          "type": "integer"
+        },
+        "totalQuestions": {
+          "type": "integer"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["ownerId", "deckId", "deckTitle", "mode", "score", "totalQuestions", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private learner profile keyed by authenticated user ID."
+    },
+    "/decks/{deckId}": {
+      "schema": { "$ref": "#/entities/VocabDeck" },
+      "description": "Vocabulary decks owned by individual learners."
+    },
+    "/decks/{deckId}/cards/{cardId}": {
+      "schema": { "$ref": "#/entities/VocabCard" },
+      "description": "Flashcards belonging to a vocabulary deck."
+    },
+    "/quizAttempts/{attemptId}": {
+      "schema": { "$ref": "#/entities/QuizAttempt" },
+      "description": "Immutable quiz attempt history records owned by learners."
+    }
+  }
+}
